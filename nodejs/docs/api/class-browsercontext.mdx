@@ -194,7 +194,7 @@ Clears all permission overrides for the browser context.
 const context = await browser.newContext();
 await context.grantPermissions(['clipboard-read']);
 // do stuff ..
-context.clearPermissions();
+await context.clearPermissions();
 ```
 
 **Returns**
@@ -485,7 +485,14 @@ Creates a new page in the browser context.
 
 ```js
 await browserContext.newPage();
+await browserContext.newPage(options);
 ```
+
+**Arguments**
+- `options` [Object] *(optional)*
+  - `background` [boolean] *(optional)* <font size="2">Added in: v1.66</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-context-new-page-option-background"/><a href="#browser-context-new-page-option-background" class="list-anchor">#</a>
+    
+    Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
 
 **Returns**
 - [Promise]&lt;[Page]&gt;<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-context-new-page-return"/><a href="#browser-context-new-page-return" class="list-anchor">#</a>
@@ -875,7 +882,11 @@ await browserContext.setOffline(offline);
   
   :::note
   
-  Offline emulation only affects requests that go through the browser's regular network stack, such as page navigations, `fetch()`, `XMLHttpRequest` and WebSockets. It does not affect WebRTC traffic: established `RTCPeerConnection`s keep sending and receiving media over UDP. To test WebRTC connection loss, interrupt the connection outside the browser, for example by stopping the TURN server or using an OS-level firewall.
+  Offline emulation affects HTTP requests, such as page navigations, `fetch()` and `XMLHttpRequest`.
+  
+  WebSocket behavior depends on the browser and whether the connection is already established. Chromium and Firefox fail new WebSocket connections while offline, but do not close already-open connections. Chromium can defer incoming messages until the context goes back online, rather than lose them; Firefox can continue delivering messages while offline. WebKit can allow both new WebSocket connections and traffic on established connections while offline. Do not rely on offline emulation to test WebSocket message loss or connection closure.
+  
+  Offline emulation does not affect WebRTC traffic: established `RTCPeerConnection`s keep sending and receiving media over UDP. To test WebRTC connection loss, interrupt the connection outside the browser, for example by stopping the TURN server or using an OS-level firewall.
   :::
   
 **Returns**

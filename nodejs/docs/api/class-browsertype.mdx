@@ -65,6 +65,57 @@ await browserType.connect(endpoint, options);
   - `headers` [Object]&lt;[string], [string]&gt; *(optional)* <font size="2">Added in: v1.11</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-connect-option-headers"/><a href="#browser-type-connect-option-headers" class="list-anchor">#</a>
     
     Additional HTTP headers to be sent with web socket connect request. Optional.
+  - `launchOptions` [Object] *(optional)* <font size="2">Added in: v1.66</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-connect-option-launch-options"/><a href="#browser-type-connect-option-launch-options" class="list-anchor">#</a>
+    - `args` [Array]&lt;[string]&gt; *(optional)*
+      
+      Additional arguments to pass to the browser instance.
+    - `artifactsDir` [string] *(optional)*
+      
+      If specified, artifacts (traces, videos, downloads, HAR files, etc.) are saved into this directory.
+    - `channel` [string] *(optional)*
+      
+      Browser distribution channel.
+    - `chromiumSandbox` [boolean] *(optional)*
+      
+      Enable Chromium sandboxing. Defaults to `false`.
+    - `downloadsPath` [string] *(optional)*
+      
+      If specified, accepted downloads are downloaded into this directory.
+    - `executablePath` [string] *(optional)*
+      
+      Path to a browser executable to run instead of the bundled one.
+    - `firefoxUserPrefs` [Object]&lt;[string], [string] | [number] | [boolean]&gt; *(optional)*
+      
+      Firefox user preferences.
+    - `headless` [boolean] *(optional)*
+      
+      Whether to run browser in headless mode. Defaults to `true`.
+    - `ignoreDefaultArgs` [boolean] | [Array]&lt;[string]&gt; *(optional)*
+      
+      If `true`, Playwright does not pass its own configurations args and only uses the ones from `args`. If an array is given, then filters out the given default arguments.
+    - `proxy` [Object] *(optional)*
+      - `server` [string]
+        
+        Proxy to be used for all requests. HTTP and SOCKS proxies are supported, for example `http://myproxy.com:3128` or `socks5://myproxy.com:3128`. Short form `myproxy.com:3128` is considered an HTTP proxy.
+      - `bypass` [string] *(optional)*
+        
+        Optional comma-separated domains to bypass proxy, for example `".com, chromium.org, .domain.com"`.
+      - `username` [string] *(optional)*
+        
+        Optional username to use if HTTP proxy requires authentication.
+      - `password` [string] *(optional)*
+        
+        Optional password to use if HTTP proxy requires authentication.
+      
+      Network proxy settings.
+    - `slowMo` [number] *(optional)*
+      
+      Slows down Playwright operations by the specified amount of milliseconds.
+    - `timeout` [number] *(optional)*
+      
+      Maximum time in milliseconds to wait for the browser instance to start. Defaults to `180000` (3 minutes).
+    
+    Options used to launch the browser. These options have the same meaning as the options of [browserType.launch()](/api/class-browsertype.mdx#browser-type-launch). Only applies when the server launches a browser for each connection. The server ignores the options that it does not allow.
   - `slowMo` [number] *(optional)* <font size="2">Added in: v1.10</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-connect-option-slow-mo"/><a href="#browser-type-connect-option-slow-mo" class="list-anchor">#</a>
     
     Slows down Playwright operations by the specified amount of milliseconds. Useful so that you can see what is going on. Defaults to 0.
@@ -111,7 +162,11 @@ const page = defaultContext.pages()[0];
   
   A CDP websocket endpoint or http url to connect to. For example `http://localhost:9222/` or `ws://127.0.0.1:9222/devtools/browser/387adf4c-243f-4051-a181-46798f4a46f4`.
   
-  Alternatively, a browser channel name such as `chrome` or `msedge` to connect to a browser with remote debugging enabled in its default user data directory. On Linux, Playwright uses `CHROME_USER_DATA_DIR` when set. Otherwise, it uses `CHROME_CONFIG_HOME`, then `XDG_CONFIG_HOME`, then `~/.config` to locate that directory.
+  Alternatively, a URL that tells which running browser to connect to:
+  * `remote-debugging://<channel>` - a browser with remote debugging enabled, for example `remote-debugging://msedge`. The optional `userDataDir` parameter is the user data directory of the browser, when it is not the default one: `remote-debugging://chrome?userDataDir=/path/to/data`. A bare channel name such as `chrome` is the same as `remote-debugging://chrome`.
+  * `extension://<channel>/<profile directory>` - the tabs of a browser profile, through the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm), for example `extension://chrome/Profile 1`. Playwright opens the connect page of the extension in that profile, and the user selects the tabs to share. Without the profile directory, Playwright uses the `Default` profile. The optional parameters are `userDataDir`, the user data directory of the browser when it is not the default one, and `executablePath`, the path to the browser executable when it is not at the standard location: `extension://chromium?executablePath=/path/to/chrome&userDataDir=/path/to/data`. Pass the other options of this connection in [headers](/api/class-browsertype.mdx#browser-type-connect-over-cdp-option-headers).
+  
+  The values of `userDataDir` and `executablePath` must be URL-encoded, for example with `encodeURIComponent` or `URLSearchParams`. The channel is a browser channel name such as `chrome`, `chrome-beta` or `msedge`. The default user data directory of the channel is where the browser keeps its data. On Linux, Playwright uses `CHROME_USER_DATA_DIR` when set. Otherwise, it uses `CHROME_CONFIG_HOME`, then `XDG_CONFIG_HOME`, then `~/.config` to locate that directory.
 - `options` [Object] *(optional)*
   - `artifactsDir` [string] *(optional)* <font size="2">Added in: v1.61</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-connect-over-cdp-option-artifacts-dir"/><a href="#browser-type-connect-over-cdp-option-artifacts-dir" class="list-anchor">#</a>
     
@@ -125,12 +180,21 @@ const page = defaultContext.pages()[0];
   - `headers` [Object]&lt;[string], [string]&gt; *(optional)* <font size="2">Added in: v1.11</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-connect-over-cdp-option-headers"/><a href="#browser-type-connect-over-cdp-option-headers" class="list-anchor">#</a>
     
     Additional HTTP headers to be sent with connect request. Optional.
+    
+    When [endpointURL](/api/class-browsertype.mdx#browser-type-connect-over-cdp-option-endpoint-url) is an extension URL such as `extension://chrome`, the headers are not sent. They are the options of the connection:
+    * `x-playwright-extension-token` - the token of the extension. With the token, the user does not have to approve the connection. Without the token, the user must approve the connection before [timeout](/api/class-browsertype.mdx#browser-type-connect-over-cdp-option-timeout) expires, so set it to a value that gives the user enough time.
+    * `x-playwright-extension-client-name` - the name of the client that the extension shows to the user.
+    * `x-playwright-extension-tab-group` - pass `false` to keep the tabs out of a tab group.
+    * `x-playwright-extension-tab-group-title` - the title of the tab group.
+    * `x-playwright-extension-tab-group-color` - the color of the tab group: `green`, `blue`, `purple`, `orange`, `pink`, `cyan`, `yellow` or `red`.
+    * `x-playwright-extension-background` - pass `true` to keep the tabs from becoming active.
+    * `x-playwright-extension-close-tabs-on-disconnect` - pass `true` to close the tabs of the connection when the client disconnects. This includes the tabs that the user picked for the connection.
   - `isLocal` [boolean] *(optional)* <font size="2">Added in: v1.58</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-connect-over-cdp-option-is-local"/><a href="#browser-type-connect-over-cdp-option-is-local" class="list-anchor">#</a>
     
     Tells Playwright that it runs on the same host as the CDP server. It will enable certain optimizations that rely upon the file system being the same between Playwright and the Browser.
   - `noDefaults` [boolean] *(optional)* <font size="2">Added in: v1.60</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-connect-over-cdp-option-no-defaults"/><a href="#browser-type-connect-over-cdp-option-no-defaults" class="list-anchor">#</a>
     
-    When true, Playwright will not apply its default overrides to the existing default browser context. Specifically, [acceptDownloads](/api/class-browser.mdx#browser-new-context-option-accept-downloads) and font families are left at the browser's settings, focus emulation is not enabled, and media emulation options (such as [colorScheme](/api/class-browser.mdx#browser-new-context-option-color-scheme), [reducedMotion](/api/class-browser.mdx#browser-new-context-option-reduced-motion), [forcedColors](/api/class-browser.mdx#browser-new-context-option-forced-colors), and [contrast](/api/class-browser.mdx#browser-new-context-option-contrast)) are not applied. Useful when attaching to a user's daily-driver browser where these overrides would interfere with existing browser state. New contexts created via [browser.newContext()](/api/class-browser.mdx#browser-new-context) are not affected. Defaults to `false`.
+    When true, Playwright will not apply its default overrides to the existing default browser context. Specifically, [acceptDownloads](/api/class-browser.mdx#browser-new-context-option-accept-downloads) and font families are left at the browser's settings, and media emulation options (such as [colorScheme](/api/class-browser.mdx#browser-new-context-option-color-scheme), [reducedMotion](/api/class-browser.mdx#browser-new-context-option-reduced-motion), [forcedColors](/api/class-browser.mdx#browser-new-context-option-forced-colors), and [contrast](/api/class-browser.mdx#browser-new-context-option-contrast)) are not applied. Useful when attaching to a user's daily-driver browser where these overrides would interfere with existing browser state. New contexts created via [browser.newContext()](/api/class-browser.mdx#browser-new-context) are not affected. Defaults to `false`.
   - `slowMo` [number] *(optional)* <font size="2">Added in: v1.11</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-connect-over-cdp-option-slow-mo"/><a href="#browser-type-connect-over-cdp-option-slow-mo" class="list-anchor">#</a>
     
     Slows down Playwright operations by the specified amount of milliseconds. Useful so that you can see what is going on. Defaults to 0.
@@ -458,7 +522,26 @@ await browserType.launchPersistentContext(userDataDir, options);
     Specify user locale, for example `en-GB`, `de-DE`, etc. Locale will affect `navigator.language` value, `Accept-Language` request header value as well as number and date formatting rules. Defaults to the system default locale. Learn more about emulation in our [emulation guide](../emulation.mdx#locale--timezone).
   - `locateOnlyVisible` [boolean] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-launch-persistent-context-option-locate-only-visible"/><a href="#browser-type-launch-persistent-context-option-locate-only-visible" class="list-anchor">#</a>
     
-    Whether to restrict all locators in this context to [visible](../actionability.mdx#visible) elements. Defaults to `false`. When enabled, actions, assertions and queries behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) were appended to the end of the locator chain, unless its last part is an explicit visibility filter. For example, `.filter({ visible: false })` at the end of a locator selects hidden elements even when this option is enabled. Intermediate locators and inner locators used in [locator.filter()](/api/class-locator.mdx#locator-filter) are not automatically filtered. This does not change the accessibility rules of [page.getByRole()](/api/class-page.mdx#page-get-by-role) or the behavior of selector-based methods such as [page.$()](/api/class-page.mdx#page-query-selector).
+    Whether locators in this context find only [visible](../actionability.mdx#visible) elements. Defaults to `false`.
+    
+    When enabled, Playwright applies two rules:
+    1. The element that a locator finds must be visible. Actions, assertions and queries behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) was called at the end of the locator chain.
+    1. [locator.first()](/api/class-locator.mdx#locator-first), [locator.last()](/api/class-locator.mdx#locator-last) and [locator.nth()](/api/class-locator.mdx#locator-nth) select among visible elements. They behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) was called immediately before them.
+    
+    ```js
+    // <div hidden>One</div> <div>Two</div> <div>Three</div>
+    await expect(page.locator('div')).toHaveCount(2);
+    await expect(page.locator('div').first()).toHaveText('Two');
+    await expect(page.locator('div').last()).toHaveText('Three');
+    ```
+    
+    An explicit visibility filter always has priority. Playwright does not add its own filter in a position that already has one. For example, `page.locator('div').filter({ visible: false }).first()` finds the first hidden element.
+    
+    All other parts of the locator chain are not filtered. In `page.locator('section').getByRole('button')`, the button must be visible, but the section can be hidden by the [visibility](../actionability.mdx#visible) rules, for example because it has zero size. The same applies to the inner locators of [locator.filter()](/api/class-locator.mdx#locator-filter),
+    
+    [locator.and()](/api/class-locator.mdx#locator-and) and [locator.or()](/api/class-locator.mdx#locator-or): only the second rule applies to them.
+    
+    This option does not change the accessibility rules of [page.getByRole()](/api/class-page.mdx#page-get-by-role) or the behavior of selector-based methods such as [page.$()](/api/class-page.mdx#page-query-selector).
   - `logger` [Logger] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-launch-persistent-context-option-logger"/><a href="#browser-type-launch-persistent-context-option-logger" class="list-anchor">#</a>
     
     :::warning[Deprecated]
@@ -586,7 +669,7 @@ await browserType.launchPersistentContext(userDataDir, options);
   - `userAgent` [string] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-launch-persistent-context-option-user-agent"/><a href="#browser-type-launch-persistent-context-option-user-agent" class="list-anchor">#</a>
     
     Specific user agent to use in this context.
-  - `viewport` [null] | [Object] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-launch-persistent-context-option-viewport"/><a href="#browser-type-launch-persistent-context-option-viewport" class="list-anchor">#</a>
+  - `viewport` [null] | "maximized" | [Object] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-launch-persistent-context-option-viewport"/><a href="#browser-type-launch-persistent-context-option-viewport" class="list-anchor">#</a>
     - `width` [number]
       
       page width in pixels.
@@ -594,11 +677,13 @@ await browserType.launchPersistentContext(userDataDir, options);
       
       page height in pixels.
     
-    Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent viewport emulation. Learn more about [viewport emulation](../emulation#viewport).
+    Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent viewport emulation. Learn more about [viewport emulation](../emulation#viewport). Use `"maximized"` to disable viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter fullscreen mode or trigger the web Fullscreen API.
+    
+    On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a fixed viewport if you need consistent page dimensions without a window manager.
     
     :::note
     
-    The `null` value opts out from the default presets, makes viewport depend on the host window size defined by the operating system. It makes the execution of the tests non-deterministic.
+    The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host window size defined by the operating system. It makes the execution of the tests non-deterministic.
     :::
     
 **Returns**
@@ -678,7 +763,13 @@ const { chromium } = require('playwright');  // Or 'webkit' or 'firefox'.
     Whether to run browser in headless mode. More details for [Chromium](https://developers.google.com/web/updates/2017/04/headless-chrome) and [Firefox](https://hacks.mozilla.org/2017/12/using-headless-mode-in-firefox/). Defaults to `true`.
   - `host` [string] *(optional)* <font size="2">Added in: v1.45</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-launch-server-option-host"/><a href="#browser-type-launch-server-option-host" class="list-anchor">#</a>
     
-    Host to use for the web socket. It is optional and defaults to `localhost`, accepting connections only from the loopback interface. Pass an explicit address (e.g. `0.0.0.0`) to accept connections from the network — be aware this exposes the browser RPC to anything that can reach the listening port.
+    Host to use for the web socket. It is optional and defaults to `localhost`, accepting connections only from the loopback interface. Pass an explicit address (e.g. `0.0.0.0`) to accept connections from the network.
+    
+    :::warning
+    
+    The Browser Server has no authentication. A client that can reach the listening port and knows the [wsPath](/api/class-browsertype.mdx#browser-type-launch-server-option-ws-path) gets full control of the browser and can act as the OS user that started the server. When you pass an explicit host, restrict access to the port with your network configuration, for example a firewall, a private network or an authenticating proxy. Do not rely on the `wsPath` alone.
+    :::
+    
   - `ignoreDefaultArgs` [boolean] | [Array]&lt;[string]&gt; *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-type-launch-server-option-ignore-default-args"/><a href="#browser-type-launch-server-option-ignore-default-args" class="list-anchor">#</a>
     
     If `true`, Playwright does not pass its own configurations args and only uses the ones from [args](/api/class-browsertype.mdx#browser-type-launch-server-option-args). If an array is given, then filters out the given default arguments. Dangerous option; use with care. Defaults to `false`.
@@ -721,6 +812,8 @@ const { chromium } = require('playwright');  // Or 'webkit' or 'firefox'.
     :::warning
     
     Any process or web page (including those running in Playwright) with knowledge of the `wsPath` can take control of the OS user. For this reason, you should use an unguessable token when using this option.
+    
+    The unguessable path protects a server on the loopback interface from web pages and from other local processes. It is not a replacement for network access control: the path is a part of the URL and is sent in plain text over `ws://`. See [host](/api/class-browsertype.mdx#browser-type-launch-server-option-host).
     :::
     
 **Returns**
