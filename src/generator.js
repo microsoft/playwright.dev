@@ -735,6 +735,7 @@ function assertionArgument(clazz) {
     case 'genericassertions': return 'value';
     case 'snapshotassertions': return 'value';
     case 'apiresponseassertions': return 'response';
+    case 'functionassertions': return 'callback';
   }
   throw new Error('Unexpected assertion class ' + clazz.name);
 }
