@@ -313,7 +313,26 @@ If directly using this method to create [BrowserContext]s, it is best practice t
     Specify user locale, for example `en-GB`, `de-DE`, etc. Locale will affect `navigator.language` value, `Accept-Language` request header value as well as number and date formatting rules. Defaults to the system default locale. Learn more about emulation in our [emulation guide](../emulation.mdx#locale--timezone).
   - `locateOnlyVisible` [boolean] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-context-option-locate-only-visible"/><a href="#browser-new-context-option-locate-only-visible" class="list-anchor">#</a>
     
-    Whether to restrict all locators in this context to [visible](../actionability.mdx#visible) elements. Defaults to `false`. When enabled, actions, assertions and queries behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) were appended to the end of the locator chain, unless its last part is an explicit visibility filter. For example, `.filter({ visible: false })` at the end of a locator selects hidden elements even when this option is enabled. Intermediate locators and inner locators used in [locator.filter()](/api/class-locator.mdx#locator-filter) are not automatically filtered. This does not change the accessibility rules of [page.getByRole()](/api/class-page.mdx#page-get-by-role) or the behavior of selector-based methods such as [page.$()](/api/class-page.mdx#page-query-selector).
+    Whether locators in this context find only [visible](../actionability.mdx#visible) elements. Defaults to `false`.
+    
+    When enabled, Playwright applies two rules:
+    1. The element that a locator finds must be visible. Actions, assertions and queries behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) was called at the end of the locator chain.
+    1. [locator.first()](/api/class-locator.mdx#locator-first), [locator.last()](/api/class-locator.mdx#locator-last) and [locator.nth()](/api/class-locator.mdx#locator-nth) select among visible elements. They behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) was called immediately before them.
+    
+    ```js
+    // <div hidden>One</div> <div>Two</div> <div>Three</div>
+    await expect(page.locator('div')).toHaveCount(2);
+    await expect(page.locator('div').first()).toHaveText('Two');
+    await expect(page.locator('div').last()).toHaveText('Three');
+    ```
+    
+    An explicit visibility filter always has priority. Playwright does not add its own filter in a position that already has one. For example, `page.locator('div').filter({ visible: false }).first()` finds the first hidden element.
+    
+    All other parts of the locator chain are not filtered. In `page.locator('section').getByRole('button')`, the button must be visible, but the section can be hidden by the [visibility](../actionability.mdx#visible) rules, for example because it has zero size. The same applies to the inner locators of [locator.filter()](/api/class-locator.mdx#locator-filter),
+    
+    [locator.and()](/api/class-locator.mdx#locator-and) and [locator.or()](/api/class-locator.mdx#locator-or): only the second rule applies to them.
+    
+    This option does not change the accessibility rules of [page.getByRole()](/api/class-page.mdx#page-get-by-role) or the behavior of selector-based methods such as [page.$()](/api/class-page.mdx#page-query-selector).
   - `logger` [Logger] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-context-option-logger"/><a href="#browser-new-context-option-logger" class="list-anchor">#</a>
     
     :::warning[Deprecated]
@@ -477,7 +496,7 @@ If directly using this method to create [BrowserContext]s, it is best practice t
   - `userAgent` [string] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-context-option-user-agent"/><a href="#browser-new-context-option-user-agent" class="list-anchor">#</a>
     
     Specific user agent to use in this context.
-  - `viewport` [null] | [Object] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-context-option-viewport"/><a href="#browser-new-context-option-viewport" class="list-anchor">#</a>
+  - `viewport` [null] | "maximized" | [Object] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-context-option-viewport"/><a href="#browser-new-context-option-viewport" class="list-anchor">#</a>
     - `width` [number]
       
       page width in pixels.
@@ -485,11 +504,13 @@ If directly using this method to create [BrowserContext]s, it is best practice t
       
       page height in pixels.
     
-    Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent viewport emulation. Learn more about [viewport emulation](../emulation#viewport).
+    Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent viewport emulation. Learn more about [viewport emulation](../emulation#viewport). Use `"maximized"` to disable viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter fullscreen mode or trigger the web Fullscreen API.
+    
+    On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a fixed viewport if you need consistent page dimensions without a window manager.
     
     :::note
     
-    The `null` value opts out from the default presets, makes viewport depend on the host window size defined by the operating system. It makes the execution of the tests non-deterministic.
+    The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host window size defined by the operating system. It makes the execution of the tests non-deterministic.
     :::
     
 **Returns**
@@ -624,7 +645,26 @@ await browser.newPage(options);
     Specify user locale, for example `en-GB`, `de-DE`, etc. Locale will affect `navigator.language` value, `Accept-Language` request header value as well as number and date formatting rules. Defaults to the system default locale. Learn more about emulation in our [emulation guide](../emulation.mdx#locale--timezone).
   - `locateOnlyVisible` [boolean] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-page-option-locate-only-visible"/><a href="#browser-new-page-option-locate-only-visible" class="list-anchor">#</a>
     
-    Whether to restrict all locators in this context to [visible](../actionability.mdx#visible) elements. Defaults to `false`. When enabled, actions, assertions and queries behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) were appended to the end of the locator chain, unless its last part is an explicit visibility filter. For example, `.filter({ visible: false })` at the end of a locator selects hidden elements even when this option is enabled. Intermediate locators and inner locators used in [locator.filter()](/api/class-locator.mdx#locator-filter) are not automatically filtered. This does not change the accessibility rules of [page.getByRole()](/api/class-page.mdx#page-get-by-role) or the behavior of selector-based methods such as [page.$()](/api/class-page.mdx#page-query-selector).
+    Whether locators in this context find only [visible](../actionability.mdx#visible) elements. Defaults to `false`.
+    
+    When enabled, Playwright applies two rules:
+    1. The element that a locator finds must be visible. Actions, assertions and queries behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) was called at the end of the locator chain.
+    1. [locator.first()](/api/class-locator.mdx#locator-first), [locator.last()](/api/class-locator.mdx#locator-last) and [locator.nth()](/api/class-locator.mdx#locator-nth) select among visible elements. They behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) was called immediately before them.
+    
+    ```js
+    // <div hidden>One</div> <div>Two</div> <div>Three</div>
+    await expect(page.locator('div')).toHaveCount(2);
+    await expect(page.locator('div').first()).toHaveText('Two');
+    await expect(page.locator('div').last()).toHaveText('Three');
+    ```
+    
+    An explicit visibility filter always has priority. Playwright does not add its own filter in a position that already has one. For example, `page.locator('div').filter({ visible: false }).first()` finds the first hidden element.
+    
+    All other parts of the locator chain are not filtered. In `page.locator('section').getByRole('button')`, the button must be visible, but the section can be hidden by the [visibility](../actionability.mdx#visible) rules, for example because it has zero size. The same applies to the inner locators of [locator.filter()](/api/class-locator.mdx#locator-filter),
+    
+    [locator.and()](/api/class-locator.mdx#locator-and) and [locator.or()](/api/class-locator.mdx#locator-or): only the second rule applies to them.
+    
+    This option does not change the accessibility rules of [page.getByRole()](/api/class-page.mdx#page-get-by-role) or the behavior of selector-based methods such as [page.$()](/api/class-page.mdx#page-query-selector).
   - `logger` [Logger] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-page-option-logger"/><a href="#browser-new-page-option-logger" class="list-anchor">#</a>
     
     :::warning[Deprecated]
@@ -788,7 +828,7 @@ await browser.newPage(options);
   - `userAgent` [string] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-page-option-user-agent"/><a href="#browser-new-page-option-user-agent" class="list-anchor">#</a>
     
     Specific user agent to use in this context.
-  - `viewport` [null] | [Object] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-page-option-viewport"/><a href="#browser-new-page-option-viewport" class="list-anchor">#</a>
+  - `viewport` [null] | "maximized" | [Object] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-new-page-option-viewport"/><a href="#browser-new-page-option-viewport" class="list-anchor">#</a>
     - `width` [number]
       
       page width in pixels.
@@ -796,11 +836,13 @@ await browser.newPage(options);
       
       page height in pixels.
     
-    Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent viewport emulation. Learn more about [viewport emulation](../emulation#viewport).
+    Emulates consistent viewport for each page. Defaults to an 1280x720 viewport. Use `null` to disable the consistent viewport emulation. Learn more about [viewport emulation](../emulation#viewport). Use `"maximized"` to disable viewport emulation and maximize native browser windows.  This is only supported in headed mode and does not enter fullscreen mode or trigger the web Fullscreen API.
+    
+    On Linux with X11, native window maximization requires a window manager.  Xvfb alone does not provide one.  Use a fixed viewport if you need consistent page dimensions without a window manager.
     
     :::note
     
-    The `null` value opts out from the default presets, makes viewport depend on the host window size defined by the operating system. It makes the execution of the tests non-deterministic.
+    The `null` and `"maximized"` values opt out from the default presets and make viewport depend on the host window size defined by the operating system. It makes the execution of the tests non-deterministic.
     :::
     
 **Returns**

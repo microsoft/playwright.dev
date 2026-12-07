@@ -82,7 +82,7 @@ jobs:
     name: 'Playwright Tests'
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright/python:v1.65.0-noble
+      image: mcr.microsoft.com/playwright/python:v1.65.3-noble
       options: --user 1001
     steps:
       - uses: actions/checkout@v6
@@ -172,7 +172,7 @@ trigger:
 
 pool:
   vmImage: ubuntu-latest
-container: mcr.microsoft.com/playwright/python:v1.65.0-noble
+container: mcr.microsoft.com/playwright/python:v1.65.3-noble
 
 steps:
 - task: UsePythonVersion@0
@@ -196,7 +196,7 @@ Running Playwright on CircleCI is very similar to running on GitHub Actions. In 
 executors:
   pw-noble-development:
     docker:
-      - image: mcr.microsoft.com/playwright/python:v1.65.0-noble
+      - image: mcr.microsoft.com/playwright/python:v1.65.3-noble
 ```
 
 Note: When using the docker agent definition, you are specifying the resource class of where playwright runs to the 'medium' tier [here](https://circleci.com/docs/configuration-reference?#docker-execution-environment). The default behavior of Playwright is to set the number of workers to the detected core count (2 in the case of the medium tier). Overriding the number of workers to greater than this number will cause unnecessary timeouts and failures.
@@ -207,7 +207,7 @@ Jenkins supports Docker agents for pipelines. Use the [Playwright Docker image](
 
 ```groovy
 pipeline {
-   agent { docker { image 'mcr.microsoft.com/playwright/python:v1.65.0-noble' } }
+   agent { docker { image 'mcr.microsoft.com/playwright/python:v1.65.3-noble' } }
    stages {
       stage('e2e-tests') {
          steps {
@@ -224,7 +224,7 @@ pipeline {
 Bitbucket Pipelines can use public [Docker images as build environments](https://confluence.atlassian.com/bitbucket/use-docker-images-as-build-environments-792298897.html). To run Playwright tests on Bitbucket, use our public Docker image ([see Dockerfile](./docker.mdx)).
 
 ```yml
-image: mcr.microsoft.com/playwright/python:v1.65.0-noble
+image: mcr.microsoft.com/playwright/python:v1.65.3-noble
 ```
 
 ### GitLab CI
@@ -237,7 +237,7 @@ stages:
 
 tests:
   stage: test
-  image: mcr.microsoft.com/playwright/python:v1.65.0-noble
+  image: mcr.microsoft.com/playwright/python:v1.65.3-noble
   script:
   ...
 ```
@@ -261,6 +261,8 @@ DEBUG=pw:browser pytest
 By default, Playwright launches browsers in headless mode. See in our [Running tests](./running-tests.mdx#run-tests-in-headed-mode) guide how to run tests in headed mode.
 
 On Linux agents, headed execution requires [Xvfb](https://en.wikipedia.org/wiki/Xvfb) to be installed. Our [Docker image](./docker.mdx) and GitHub Action have Xvfb pre-installed. To run browsers in headed mode with Xvfb, add `xvfb-run` before the actual command.
+
+Xvfb does not provide a window manager.  Run a window manager on the same display for native window maximization, or use a fixed [viewport](/api/class-browser.mdx#browser-new-context-option-viewport) for consistent page dimensions.
 
 ```bash
 xvfb-run pytest
