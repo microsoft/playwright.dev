@@ -9,6 +9,86 @@ import HTMLCard from '@site/src/components/HTMLCard';
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 🔁 Retry a block of assertions
+
+New [Expect()](/api/class-playwrightassertions.mdx#playwright-assertions-expect-function) and [Expect(Callback).ToPassAsync()](/api/class-functionassertions.mdx#function-assertions-to-pass) retry a callback until it completes without throwing an exception:
+
+```csharp
+await Expect(async () =>
+{
+    var response = await page.APIRequest.GetAsync("https://example.com/status");
+    await Expect(response).ToBeOKAsync();
+}).ToPassAsync(new() { Timeout = 60_000 });
+```
+
+Both asynchronous callbacks and synchronous `Action` callbacks are supported. The default timeout is 30 seconds; change it with `SetDefaultExpectToPassTimeout`, or set [Timeout](/api/class-functionassertions.mdx#function-assertions-to-pass-option-timeout) for one call. Use [Intervals](/api/class-functionassertions.mdx#function-assertions-to-pass-option-intervals) to control the delays between attempts. `SetDefaultExpectTimeout` does not change this timeout.
+
+### 🔌 Connect to a browser profile
+
+[BrowserType.ConnectOverCDPAsync()](/api/class-browsertype.mdx#browser-type-connect-over-cdp) now accepts `extension://` URLs to connect through the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm). The browser opens the extension's connect page, where you select the tabs to share:
+
+```csharp
+var browser = await playwright.Chromium.ConnectOverCDPAsync("extension://chrome",
+    new() { Timeout = 120_000 });
+var context = browser.Contexts[0];
+foreach (var page in context.Pages)
+    Console.WriteLine(page.Url);
+```
+
+Use `extension://chrome/Profile 1` to choose another profile. New `remote-debugging://` URLs connect to a browser with remote debugging enabled, for example `remote-debugging://msedge`. Both forms accept a URL-encoded `userDataDir` query parameter for a non-default user data directory.
+
+### 🎬 MP4 recordings in Chromium
+
+[Screencast.StartAsync()](/api/class-screencast.mdx#screencast-start) now records AV1 video in an MP4 file when the path ends in `.mp4`. Chromium uses its built-in encoder, without an external FFmpeg process:
+
+```csharp
+await page.Screencast.StartAsync(new() { Path = "video.mp4" });
+await page.GotoAsync("https://example.com");
+await page.Screencast.StopAsync();
+```
+
+MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. The [Quality](/api/class-screencast.mdx#screencast-start-option-quality) option does not apply to MP4 recordings.
+
+### New APIs
+
+#### Browser connections
+- New [LaunchOptions](/api/class-browsertype.mdx#browser-type-connect-option-launch-options) passes browser launch options to a server that launches a browser for each connection. The server ignores options that it does not allow.
+
+#### Pages and locators
+- New [Background](/api/class-browsercontext.mdx#browser-context-new-page-option-background) opens a page without selecting it or bringing it to the front.
+- [Page.GetByLabel()](/api/class-page.mdx#page-get-by-label), [Frame.GetByLabel()](/api/class-frame.mdx#frame-get-by-label) and [Locator.GetByLabel()](/api/class-locator.mdx#locator-get-by-label) now support associated labels on form-associated custom elements.
+
+#### Test runner integration
+- The NUnit, MSTest, xUnit and xUnit v3 base classes now read `PLAYWRIGHT_BROWSER` to select `chromium`, `firefox` or `webkit`. It takes precedence over `BROWSER` and the `BrowserName` run setting. `BROWSER` still works when it names a supported browser; other values are now ignored.
+- The [test runner base classes](./test-runners.mdx) now honor each test class's launch and connect options when reusing browsers. Override `LaunchOptionsAsync` to give a class its own launch options. New `MaxBrowsersPerWorker` run setting controls how many browsers with different options each worker keeps; it defaults to `1`.
+
+### Breaking Changes ⚠️
+- [Locator.WaitForFunctionAsync()](/api/class-locator.mdx#locator-wait-for-function) now waits for a promise returned by the JavaScript predicate before checking its value. An async predicate that resolves to `false` keeps waiting instead of succeeding immediately, and a rejected promise now fails the call.
+- [Aria snapshots](./aria-snapshots.mdx) now include `[required]` for controls with native `required` or `aria-required="true"`. This can require updates to snapshot expectations. Accessible names of `<option>` and `<optgroup>` elements now use their `label` attribute when present.
+- AI-mode aria snapshots now shorten link URLs relative to the document's base URI where possible, and include `/baseURI` on iframe nodes. Resolve printed links against the corresponding document's `document.baseURI`, rather than treating every link as an absolute URL.
+- Cookies added with a `Url` now use the RFC 6265 default path, without its final slash. For example, `https://example.com/api/login` produces a cookie with path `/api` instead of `/api/`. Set `Path` and `Domain` explicitly if you need a specific scope.
+- Event handlers, route handlers, bindings and wait predicates now start on a dedicated thread per connection. Do not block this thread with `.Result`, `.Wait()` or `GetAwaiter().GetResult()` on a Playwright call; use `await` instead. This thread does not inherit the caller's `ExecutionContext`, so capture values such as `AsyncLocal` state or NUnit's `TestContext` before registering a handler.
+- The unused `IPlaywrightAssertions` interface has been removed. Use the existing static `Assertions.Expect` methods instead.
+
+### Announcements
+- `Microsoft.Playwright.MSTest.v4` now depends on stable MSTest 4.0.0 instead of its deprecated preview.
+- [Google Chrome](./browsers.mdx#google-chrome--microsoft-edge) can now be installed on Linux arm64:
+  
+  ```bash
+  pwsh bin/Debug/netX/playwright.ps1 install chrome
+  ```
+  
+### Browser Versions
+- Chromium 160.0.8195.19
+- Mozilla Firefox 162.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🧾 Locator code in C#
@@ -23,13 +103,31 @@ Console.WriteLine(normalized.ToString());
 
 ### New APIs
 - New option [Timeout](/api/class-cdpsession.mdx#cdp-session-send-option-timeout) in [CdpSession.SendAsync()](/api/class-cdpsession.mdx#cdp-session-send).
-
+- New [PlaywrightAssertionException] is thrown when a Playwright assertion is not met. It extends [PlaywrightException], so `catch (PlaywrightException)` blocks catch it as well.
+- New `ActionTimeout` and `NavigationTimeout` run settings set the default timeouts of every context that the NUnit, MSTest, xUnit and xUnit v3 base classes create. Set them in the [`.runsettings` file](./test-runners.mdx#using-the-runsettings-file) or on the command line:
+  
+  ```xml
+  <RunSettings>
+    <Playwright>
+      <ActionTimeout>10000</ActionTimeout>
+      <NavigationTimeout>60000</NavigationTimeout>
+    </Playwright>
+  </RunSettings>
+  ```
+  
+  ```bash
+  dotnet test -- Playwright.ActionTimeout=10000 Playwright.NavigationTimeout=60000
+  ```
+  
 ### Breaking Changes ⚠️
 - Actions such as [Locator.ClickAsync()](/api/class-locator.mdx#locator-click), [Locator.CheckAsync()](/api/class-locator.mdx#locator-check), [Locator.TapAsync()](/api/class-locator.mdx#locator-tap), [Locator.FillAsync()](/api/class-locator.mdx#locator-fill), [Locator.ClearAsync()](/api/class-locator.mdx#locator-clear) and [Locator.SelectOptionAsync()](/api/class-locator.mdx#locator-select-option) now wait for the element to be [not inert](./actionability.mdx#not-inert). An action on an element with the `inert` attribute, or inside such an element, now times out if the element stays inert.
 - Cookie matching now follows RFC 6265. With a URL, [BrowserContext.CookiesAsync()](/api/class-browsercontext.mdx#browser-context-cookies) and [ApiRequestContext.CookiesAsync()](/api/class-apirequestcontext.mdx#api-request-context-cookies) no longer return host-only cookies for subdomains or `Path=/api` cookies for `/apiv2`, and a `Path=/foo/` cookie does not match `/foo`. [APIRequestContext] sends a cookie without a name as `Cookie: x` instead of `Cookie: =x`, and stores `Set-Cookie: token` as a cookie without a name.
 - Proxy credentials are no longer sent to websites. The credentials in the [Proxy](/api/class-browsertype.mdx#browser-type-launch-option-proxy) option now answer only proxy challenges. To authenticate on a website, use [HttpCredentials|HttpCredentialsList](/api/class-browser.mdx#browser-new-context-option-http-credentials).
 - Text that the browser does not render, such as text that is not assigned to a slot or text directly inside a closed `<details>`, is no longer part of accessible names and aria snapshots. This can change the results of [Page.GetByRole()](/api/class-page.mdx#page-get-by-role) with a name, [Locator.AriaSnapshotAsync()](/api/class-locator.mdx#locator-aria-snapshot) and [Expect(Locator).ToMatchAriaSnapshotAsync()](/api/class-locatorassertions.mdx#locator-assertions-to-match-aria-snapshot).
 - The `ParamsString` option in [APIRequestContext] requests is now appended to the query that the URL already has, instead of replacing it.
+
+### Announcements
+* ⚠️ Playwright for .NET now bundles Node.js 26 instead of Node.js 24. On Linux, Node.js 26 needs the `libatomic1` library.
 
 ### Browser Versions
 - Chromium 158.0.8127.18
@@ -58,9 +156,9 @@ var result = await page.Webmcp.CallToolAsync("add", new { a = 2, b = 40 });
 Console.WriteLine(result?.GetProperty("content")[0].GetProperty("text")); // "42"
 ```
 
-[Playwright MCP](./getting-started-mcp.mdx) also supports WebMCP by default, with page-defined tools offered to the agent as `webmcp_<tool>`. Pass `--no-webmcp` to opt out.
+[Playwright MCP](https://playwright.dev/mcp/introduction) also supports WebMCP by default, with page-defined tools offered to the agent as `webmcp_<tool>`. Pass `--no-webmcp` to opt out.
 
-[`playwright-cli`](./getting-started-cli.mdx) exposes them as well:
+[`playwright-cli`](https://playwright.dev/agent-cli/introduction) exposes them as well:
 
 ```bash
 playwright-cli webmcp-list
@@ -93,7 +191,7 @@ await page.Screencast.ShowActionsAsync(new()
 - New [Style](/api/class-screencast.mdx#screencast-show-actions-option-style) option takes CSS declarations for the `point` marker, the target `highlight` and the action `title`. It replaces the `FontSize` option, which is now deprecated.
 - The cursor stays visible at the last action point, survives navigations and travels along a natural, eased path.
 - Videos are encoded with VP9 instead of VP8, which takes less CPU and produces smaller files of the same or better quality.
-- All video options are also available in [Playwright MCP](./getting-started-mcp.mdx) and [`playwright-cli`](./getting-started-cli.mdx).
+- All video options are also available in [Playwright MCP](https://playwright.dev/mcp/introduction) and [`playwright-cli`](https://playwright.dev/agent-cli/introduction).
 
 ### 🪆 Locator.within()
 
@@ -2157,6 +2255,7 @@ This version of Playwright was also tested against the following stable channels
 [FormData]: /api/class-formdata.mdx "FormData"
 [Frame]: /api/class-frame.mdx "Frame"
 [FrameLocator]: /api/class-framelocator.mdx "FrameLocator"
+[FunctionAssertions]: /api/class-functionassertions.mdx "FunctionAssertions"
 [JSHandle]: /api/class-jshandle.mdx "JSHandle"
 [Keyboard]: /api/class-keyboard.mdx "Keyboard"
 [Locator]: /api/class-locator.mdx "Locator"
@@ -2165,7 +2264,9 @@ This version of Playwright was also tested against the following stable channels
 [Page]: /api/class-page.mdx "Page"
 [PageAssertions]: /api/class-pageassertions.mdx "PageAssertions"
 [Playwright]: /api/class-playwright.mdx "Playwright"
+[PlaywrightAssertionException]: /api/class-playwrightassertionexception.mdx "PlaywrightAssertionException"
 [PlaywrightAssertions]: /api/class-playwrightassertions.mdx "PlaywrightAssertions"
+[PlaywrightException]: /api/class-playwrightexception.mdx "PlaywrightException"
 [Request]: /api/class-request.mdx "Request"
 [Response]: /api/class-response.mdx "Response"
 [Route]: /api/class-route.mdx "Route"

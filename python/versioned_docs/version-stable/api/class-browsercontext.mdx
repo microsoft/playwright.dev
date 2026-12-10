@@ -275,7 +275,7 @@ context.clear_permissions()
 context = await browser.new_context()
 await context.grant_permissions(["clipboard-read"])
 # do stuff ..
-context.clear_permissions()
+await context.clear_permissions()
 ```
 
 </TabItem>
@@ -757,7 +757,13 @@ Creates a new page in the browser context.
 
 ```python
 browser_context.new_page()
+browser_context.new_page(**kwargs)
 ```
+
+**Arguments**
+- `background` [bool] *(optional)* <font size="2">Added in: v1.66</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-context-new-page-option-background"/><a href="#browser-context-new-page-option-background" class="list-anchor">#</a>
+  
+  Whether to open the page in the background, without selecting it and bringing it to front. Defaults to `false`.
 
 **Returns**
 - [Page]<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-context-new-page-return"/><a href="#browser-context-new-page-return" class="list-anchor">#</a>
@@ -827,8 +833,6 @@ or the same snippet using a regex pattern instead:
 context = browser.new_context()
 page = context.new_page()
 context.route(re.compile(r"(\.png$)|(\.jpg$)"), lambda route: route.abort())
-page = await context.new_page()
-page = context.new_page()
 page.goto("https://example.com")
 browser.close()
 ```
@@ -1153,6 +1157,47 @@ Consider using [browser_context.grant_permissions()](/api/class-browsercontext.m
 
 ---
 
+### set_http_credentials {/* #browser-context-set-http-credentials */}
+
+<font size="2" style={{position: "relative", top: "-20px"}}>Added before v1.9</font><x-search>browserContext.set_http_credentials</x-search>
+
+Sets the credentials for HTTP authentication for this browser context.
+
+:::note
+
+Browsers may cache credentials per origin after a successful authentication, so changing credentials for an origin that has already been authenticated may have no effect.
+:::
+
+**Usage**
+
+```python
+browser_context.set_http_credentials(http_credentials)
+```
+
+**Arguments**
+- `http_credentials` [Dict] | [List]\[[Dict]\] <font size="2">Added in: v1.66</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-context-set-http-credentials-option-http-credentials"/><a href="#browser-context-set-http-credentials-option-http-credentials" class="list-anchor">#</a>
+  - `username` [str]
+    
+    
+  - `password` [str]
+    
+    
+  - `origin` [str] *(optional)*
+    
+    Restrain sending http credentials on specific origin (scheme://host:port).
+  - `send` "unauthorized" | "always" *(optional)*
+    
+    This option only applies to the requests sent from corresponding [APIRequestContext] and does not affect requests sent from the browser. `'always'` - `Authorization` header with basic authentication credentials will be sent with the each API request. `'unauthorized` - the credentials are only sent when 401 (Unauthorized) response with `WWW-Authenticate` header is received. Defaults to `'unauthorized'`.
+  
+  Credentials for [HTTP authentication](https://developer.mozilla.org/en-US/docs/Web/HTTP/Authentication). If no origin is specified, the username and password are sent to any servers upon unauthorized responses.
+  
+  Pass an array to use different credentials for different origins. The first entry that matches the request origin is used, and entries with no origin match any request.
+
+**Returns**
+- [NoneType]<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="browser-context-set-http-credentials-return"/><a href="#browser-context-set-http-credentials-return" class="list-anchor">#</a>
+
+---
+
 ### set_offline {/* #browser-context-set-offline */}
 
 <font size="2" style={{position: "relative", top: "-20px"}}>Added before v1.9</font><x-search>browserContext.set_offline</x-search>
@@ -1170,7 +1215,11 @@ browser_context.set_offline(offline)
   
   :::note
   
-  Offline emulation only affects requests that go through the browser's regular network stack, such as page navigations, `fetch()`, `XMLHttpRequest` and WebSockets. It does not affect WebRTC traffic: established `RTCPeerConnection`s keep sending and receiving media over UDP. To test WebRTC connection loss, interrupt the connection outside the browser, for example by stopping the TURN server or using an OS-level firewall.
+  Offline emulation affects HTTP requests, such as page navigations, `fetch()` and `XMLHttpRequest`.
+  
+  WebSocket behavior depends on the browser and whether the connection is already established. Chromium and Firefox fail new WebSocket connections while offline, but do not close already-open connections. Chromium can defer incoming messages until the context goes back online, rather than lose them; Firefox can continue delivering messages while offline. WebKit can allow both new WebSocket connections and traffic on established connections while offline. Do not rely on offline emulation to test WebSocket message loss or connection closure.
+  
+  Offline emulation does not affect WebRTC traffic: established `RTCPeerConnection`s keep sending and receiving media over UDP. To test WebRTC connection loss, interrupt the connection outside the browser, for example by stopping the TURN server or using an OS-level firewall.
   :::
   
 **Returns**
@@ -1670,7 +1719,7 @@ context.on("dialog", lambda dialog: dialog.accept())
 ```
 
 :::note
-When no [page.on("dialog")](/api/class-page.mdx#page-event-dialog) or [browser_context.on("dialog")](/api/class-browsercontext.mdx#browser-context-event-dialog) listeners are present, all dialogs are automatically dismissed.
+When no [page.on("dialog")](/api/class-page.mdx#page-event-dialog) or [browser_context.on("dialog")](/api/class-browsercontext.mdx#browser-context-event-dialog) listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are automatically accepted.
 :::
 
 **Event data**
