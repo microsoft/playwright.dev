@@ -280,6 +280,39 @@ Page.ariaSnapshot(options);
 
 ---
 
+### ariaSnapshotJSON {/* #page-aria-snapshot-json */}
+
+<font size="2" style={{position: "relative", top: "-20px"}}>Added in: v1.63</font><x-search>page.ariaSnapshotJSON</x-search>
+
+Captures the aria snapshot of the page as a free form JSON object. Returns the same tree as [Page.ariaSnapshot()](/api/class-page.mdx#page-aria-snapshot), serialized as a JSON value instead of YAML markup. See [Locator.ariaSnapshotJSON()](/api/class-locator.mdx#locator-aria-snapshot-json) for the details of the format.
+
+**Usage**
+
+```java
+Page.ariaSnapshotJSON();
+Page.ariaSnapshotJSON(options);
+```
+
+**Arguments**
+- `options` `Page.AriaSnapshotJSONOptions` *(optional)*
+  - `setBoxes` [boolean] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="page-aria-snapshot-json-option-boxes"/><a href="#page-aria-snapshot-json-option-boxes" class="list-anchor">#</a>
+    
+    When `true`, includes each element's bounding box as a `box` property with `x`, `y`, `width` and `height`. Coordinates are relative to the viewport, in CSS pixels, as returned by [`Element.getBoundingClientRect()`](https://developer.mozilla.org/en-US/docs/Web/API/Element/getBoundingClientRect). Defaults to `false`.
+  - `setDepth` [int] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="page-aria-snapshot-json-option-depth"/><a href="#page-aria-snapshot-json-option-depth" class="list-anchor">#</a>
+    
+    When specified, limits the depth of the snapshot.
+  - `setMode` `enum AriaSnapshotMode { AI, DEFAULT }` *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="page-aria-snapshot-json-option-mode"/><a href="#page-aria-snapshot-json-option-mode" class="list-anchor">#</a>
+    
+    When set to `"ai"`, returns a snapshot optimized for AI consumption: including element references like `[ref=e2]` and snapshots of `<iframe>`s. Defaults to `"default"`.
+  - `setTimeout` [double] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="page-aria-snapshot-json-option-timeout"/><a href="#page-aria-snapshot-json-option-timeout" class="list-anchor">#</a>
+    
+    Maximum time in milliseconds. Defaults to `30000` (30 seconds). Pass `0` to disable timeout. The default value can be changed by using the [BrowserContext.setDefaultTimeout()](/api/class-browsercontext.mdx#browser-context-set-default-timeout) or [Page.setDefaultTimeout()](/api/class-page.mdx#page-set-default-timeout) methods.
+
+**Returns**
+- [String]<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="page-aria-snapshot-json-return"/><a href="#page-aria-snapshot-json-return" class="list-anchor">#</a>
+
+---
+
 ### bringToFront {/* #page-bring-to-front */}
 
 <font size="2" style={{position: "relative", top: "-20px"}}>Added before v1.9</font><x-search>page.bringToFront</x-search>
@@ -933,6 +966,8 @@ page.getByAltText("Playwright logo").click();
 
 Allows locating input elements by the text of the associated `<label>` or `aria-labelledby` element, or by the `aria-label` attribute.
 
+Associated `<label>` elements are also supported for form-associated custom elements.
+
 **Usage**
 
 For example, this method will find inputs by label "Username" and "Password" in the following DOM:
@@ -1559,7 +1594,14 @@ Returns up to (currently) 200 last page errors from this page. See [Page.onPageE
 
 ```java
 Page.pageErrors();
+Page.pageErrors(options);
 ```
+
+**Arguments**
+- `options` `Page.PageErrorsOptions` *(optional)*
+  - `setFilter` `enum PageErrorsFilter { ALL, SINCE_NAVIGATION }` *(optional)* <font size="2">Added in: v1.59</font><a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="page-page-errors-option-filter"/><a href="#page-page-errors-option-filter" class="list-anchor">#</a>
+    
+    Controls which errors are returned:
 
 **Returns**
 - [List]&lt;[String]&gt;<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="page-page-errors-return"/><a href="#page-page-errors-return" class="list-anchor">#</a>
@@ -3055,7 +3097,7 @@ page.onDialog(dialog -> {
 ```
 
 :::note
-When no [Page.onDialog(handler)](/api/class-page.mdx#page-event-dialog) or [BrowserContext.onDialog(handler)](/api/class-browsercontext.mdx#browser-context-event-dialog) listeners are present, all dialogs are automatically dismissed.
+When no [Page.onDialog(handler)](/api/class-page.mdx#page-event-dialog) or [BrowserContext.onDialog(handler)](/api/class-browsercontext.mdx#browser-context-event-dialog) listeners are present, all dialogs are automatically dismissed, except `beforeunload` dialogs, which are automatically accepted.
 :::
 
 **Event data**

@@ -9,6 +9,66 @@ import HTMLCard from '@site/src/components/HTMLCard';
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 🔌 Connect to a browser profile
+
+[BrowserType.connectOverCDP()](/api/class-browsertype.mdx#browser-type-connect-over-cdp) now accepts `extension://` URLs to connect through the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm). The browser opens the extension's connect page, where you select the tabs to share:
+
+```java
+Browser browser = playwright.chromium().connectOverCDP("extension://chrome",
+    new BrowserType.ConnectOverCDPOptions().setTimeout(120_000));
+BrowserContext context = browser.contexts().get(0);
+for (Page page : context.pages())
+  System.out.println(page.url());
+```
+
+Use `extension://chrome/Profile 1` to choose another profile. New `remote-debugging://` URLs connect to a browser with remote debugging enabled, for example `remote-debugging://msedge`. Both forms accept a URL-encoded `userDataDir` query parameter for a non-default user data directory.
+
+### 🎬 MP4 recordings in Chromium
+
+[Screencast.start()](/api/class-screencast.mdx#screencast-start) now records AV1 video in an MP4 file when the path ends in `.mp4`. Chromium uses its built-in encoder, without an external FFmpeg process:
+
+```java
+page.screencast().start(new Screencast.StartOptions().setPath(Paths.get("video.mp4")));
+page.navigate("https://example.com");
+page.screencast().stop();
+```
+
+MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. The [setQuality](/api/class-screencast.mdx#screencast-start-option-quality) option does not apply to MP4 recordings.
+
+### New APIs
+
+#### Browser connections
+- New [setLaunchOptions](/api/class-browsertype.mdx#browser-type-connect-option-launch-options) passes browser launch options to a server that launches a browser for each connection. The server ignores options that it does not allow.
+- `PLAYWRIGHT_DRIVER_DIR` can now be set through [setEnv](/api/class-playwright.mdx#playwright-create-option-env) to use a custom driver directory. The `playwright.cli.dir` system property still takes precedence.
+
+#### Pages and locators
+- New [setBackground](/api/class-browsercontext.mdx#browser-context-new-page-option-background) opens a page without selecting it or bringing it to the front.
+- [Page.getByLabel()](/api/class-page.mdx#page-get-by-label), [Frame.getByLabel()](/api/class-frame.mdx#frame-get-by-label) and [Locator.getByLabel()](/api/class-locator.mdx#locator-get-by-label) now support associated labels on form-associated custom elements.
+
+### Breaking Changes ⚠️
+- [Locator.waitForFunction()](/api/class-locator.mdx#locator-wait-for-function) now waits for a promise returned by the JavaScript predicate before checking its value. An async predicate that resolves to `false` keeps waiting instead of succeeding immediately, and a rejected promise now fails the call.
+- [Aria snapshots](./aria-snapshots.mdx) now include `[required]` for controls with native `required` or `aria-required="true"`. This can require updates to snapshot expectations. Accessible names of `<option>` and `<optgroup>` elements now use their `label` attribute when present.
+- AI-mode aria snapshots now shorten link URLs relative to the document's base URI where possible, and include `/baseURI` on iframe nodes. Resolve printed links against the corresponding document's `document.baseURI`, rather than treating every link as an absolute URL.
+- Cookies added with a `url` now use the RFC 6265 default path, without its final slash. For example, `https://example.com/api/login` produces a cookie with path `/api` instead of `/api/`. Set `path` and `domain` explicitly if you need a specific scope.
+
+### Announcements
+- [Google Chrome](./browsers.mdx#google-chrome--microsoft-edge) can now be installed on Linux arm64:
+  
+  ```bash
+  mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="install chrome"
+  ```
+  
+### Browser Versions
+- Chromium 160.0.8195.19
+- Mozilla Firefox 162.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🧾 Locator code in Java
@@ -58,9 +118,9 @@ Object result = page.webmcp().callTool("add", Map.of("a", 2, "b", 40));
 System.out.println(result); // {content=[{type=text, text=42}]}
 ```
 
-[Playwright MCP](./getting-started-mcp.mdx) also supports WebMCP by default, with page-defined tools offered to the agent as `webmcp_<tool>`. Pass `--no-webmcp` to opt out.
+[Playwright MCP](https://playwright.dev/mcp/introduction) also supports WebMCP by default, with page-defined tools offered to the agent as `webmcp_<tool>`. Pass `--no-webmcp` to opt out.
 
-[`playwright-cli`](./getting-started-cli.mdx) exposes them as well:
+[`playwright-cli`](https://playwright.dev/agent-cli/introduction) exposes them as well:
 
 ```bash
 playwright-cli webmcp-list
@@ -87,7 +147,7 @@ page.screencast().showActions(new Screencast.ShowActionsOptions()
 - New [setStyle](/api/class-screencast.mdx#screencast-show-actions-option-style) option takes CSS declarations for the `point` marker, the target `highlight` and the action `title`. It replaces the `fontSize` option, which is now deprecated.
 - The cursor stays visible at the last action point, survives navigations and travels along a natural, eased path.
 - Videos are encoded with VP9 instead of VP8, which takes less CPU and produces smaller files of the same or better quality.
-- All video options are also available in [Playwright MCP](./getting-started-mcp.mdx) and [`playwright-cli`](./getting-started-cli.mdx).
+- All video options are also available in [Playwright MCP](https://playwright.dev/mcp/introduction) and [`playwright-cli`](https://playwright.dev/agent-cli/introduction).
 
 ### 🪆 Locator.within()
 

@@ -273,6 +273,28 @@ await androidDevice.launchBrowser(options);
   - `locale` [string] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="android-device-launch-browser-option-locale"/><a href="#android-device-launch-browser-option-locale" class="list-anchor">#</a>
     
     Specify user locale, for example `en-GB`, `de-DE`, etc. Locale will affect `navigator.language` value, `Accept-Language` request header value as well as number and date formatting rules. Defaults to the system default locale. Learn more about emulation in our [emulation guide](../emulation.mdx#locale--timezone).
+  - `locateOnlyVisible` [boolean] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="android-device-launch-browser-option-locate-only-visible"/><a href="#android-device-launch-browser-option-locate-only-visible" class="list-anchor">#</a>
+    
+    Whether locators in this context find only [visible](../actionability.mdx#visible) elements. Defaults to `false`.
+    
+    When enabled, Playwright applies two rules:
+    1. The element that a locator finds must be visible. Actions, assertions and queries behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) was called at the end of the locator chain.
+    1. [locator.first()](/api/class-locator.mdx#locator-first), [locator.last()](/api/class-locator.mdx#locator-last) and [locator.nth()](/api/class-locator.mdx#locator-nth) select among visible elements. They behave as if [locator.visible()](/api/class-locator.mdx#locator-visible) was called immediately before them.
+    
+    ```js
+    // <div hidden>One</div> <div>Two</div> <div>Three</div>
+    await expect(page.locator('div')).toHaveCount(2);
+    await expect(page.locator('div').first()).toHaveText('Two');
+    await expect(page.locator('div').last()).toHaveText('Three');
+    ```
+    
+    An explicit visibility filter always has priority. Playwright does not add its own filter in a position that already has one. For example, `page.locator('div').filter({ visible: false }).first()` finds the first hidden element.
+    
+    All other parts of the locator chain are not filtered. In `page.locator('section').getByRole('button')`, the button must be visible, but the section can be hidden by the [visibility](../actionability.mdx#visible) rules, for example because it has zero size. The same applies to the inner locators of [locator.filter()](/api/class-locator.mdx#locator-filter),
+    
+    [locator.and()](/api/class-locator.mdx#locator-and) and [locator.or()](/api/class-locator.mdx#locator-or): only the second rule applies to them.
+    
+    This option does not change the accessibility rules of [page.getByRole()](/api/class-page.mdx#page-get-by-role) or the behavior of selector-based methods such as [page.$()](/api/class-page.mdx#page-query-selector).
   - `logger` [Logger] *(optional)*<a aria-hidden="true" tabIndex="-1" class="list-anchor-link" id="android-device-launch-browser-option-logger"/><a href="#android-device-launch-browser-option-logger" class="list-anchor">#</a>
     
     :::warning[Deprecated]
