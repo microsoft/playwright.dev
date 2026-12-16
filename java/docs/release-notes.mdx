@@ -9,6 +9,72 @@ import HTMLCard from '@site/src/components/HTMLCard';
 
 import LiteYouTube from '@site/src/components/LiteYouTube';
 
+## Version 1.66
+
+### 🔌 Connect to a browser profile
+
+[BrowserType.connectOverCDP()](/api/class-browsertype.mdx#browser-type-connect-over-cdp) now accepts `extension://` URLs to connect through the [Playwright Extension](https://chromewebstore.google.com/detail/playwright-extension/mmlmfjhmonkocbjadbfplnigmagldckm). The browser opens the extension's connect page, where you select the tabs to share:
+
+```java
+Browser browser = playwright.chromium().connectOverCDP("extension://chrome",
+    new BrowserType.ConnectOverCDPOptions().setTimeout(120_000));
+BrowserContext context = browser.contexts().get(0);
+for (Page page : context.pages())
+  System.out.println(page.url());
+```
+
+Use `extension://chrome/Profile 1` to choose another profile. New `remote-debugging://` URLs connect to a browser with remote debugging enabled, for example `remote-debugging://msedge`. Both forms accept a URL-encoded `userDataDir` query parameter for a non-default user data directory.
+
+### 🎬 MP4 recordings in Chromium
+
+[Screencast.start()](/api/class-screencast.mdx#screencast-start) now records AV1 video in an MP4 file when the path ends in `.mp4`. Chromium uses its built-in encoder, without an external FFmpeg process:
+
+```java
+page.screencast().start(new Screencast.StartOptions().setPath(Paths.get("video.mp4")));
+page.navigate("https://example.com");
+page.screencast().stop();
+```
+
+MP4 recording is Chromium-only. Use `.webm` for VP9 recording in any browser. The [setQuality](/api/class-screencast.mdx#screencast-start-option-quality) option does not apply to MP4 recordings.
+
+### New APIs
+
+#### Browser connections
+- New [setLaunchOptions](/api/class-browsertype.mdx#browser-type-connect-option-launch-options) passes browser launch options to a server that launches a browser for each connection. The server ignores options that it does not allow.
+- `PLAYWRIGHT_DRIVER_DIR` can now be set through [setEnv](/api/class-playwright.mdx#playwright-create-option-env) to use a custom driver directory. The `playwright.cli.dir` system property still takes precedence.
+
+#### Pages and locators
+- New [Page.ariaSnapshotJSON()](/api/class-page.mdx#page-aria-snapshot-json) and [Locator.ariaSnapshotJSON()](/api/class-locator.mdx#locator-aria-snapshot-json) return the aria snapshot as a JSON string.
+- New [setBackground](/api/class-browsercontext.mdx#browser-context-new-page-option-background) opens a page without selecting it or bringing it to the front.
+- [Page.getByLabel()](/api/class-page.mdx#page-get-by-label), [Frame.getByLabel()](/api/class-frame.mdx#frame-get-by-label) and [Locator.getByLabel()](/api/class-locator.mdx#locator-get-by-label) now support associated labels on form-associated custom elements.
+
+#### Network and CDP
+- New [BrowserContext.setHTTPCredentials()](/api/class-browsercontext.mdx#browser-context-set-http-credentials) sets the credentials for HTTP authentication on an existing context. Pass a list to use different credentials for different origins.
+- New [setResourcesDir](/api/class-tracing.mdx#tracing-start-har-option-resources-dir) sets the directory for response bodies when `content` is `HarContentPolicy.ATTACH`. It is not compatible with a `.zip` HAR file.
+- New [CDPSession.onEvent(handler)](/api/class-cdpsession.mdx#cdp-session-event-event) is emitted for every CDP event received from the session, so you can subscribe to all events without knowing their names.
+
+### Breaking Changes ⚠️
+- [Locator.waitForFunction()](/api/class-locator.mdx#locator-wait-for-function) now waits for a promise returned by the JavaScript predicate before checking its value. An async predicate that resolves to `false` keeps waiting instead of succeeding immediately, and a rejected promise now fails the call.
+- [Aria snapshots](./aria-snapshots.mdx) now include `[required]` for controls with native `required` or `aria-required="true"`. This can require updates to snapshot expectations. Accessible names of `<option>` and `<optgroup>` elements now use their `label` attribute when present.
+- AI-mode aria snapshots now shorten link URLs relative to the document's base URI where possible, and include `/baseURI` on iframe nodes. Resolve printed links against the corresponding document's `document.baseURI`, rather than treating every link as an absolute URL.
+- Cookies added with a `url` now use the RFC 6265 default path, without its final slash. For example, `https://example.com/api/login` produces a cookie with path `/api` instead of `/api/`. Set `path` and `domain` explicitly if you need a specific scope.
+
+### Announcements
+- [Google Chrome](./browsers.mdx#google-chrome--microsoft-edge) can now be installed on Linux arm64:
+  
+  ```bash
+  mvn exec:java -e -D exec.mainClass=com.microsoft.playwright.CLI -D exec.args="install chrome"
+  ```
+  
+### Browser Versions
+- Chromium 160.0.8195.19
+- Mozilla Firefox 162.0
+- WebKit 27.2
+
+This version was also tested against the following stable channels:
+- Google Chrome 159
+- Microsoft Edge 159
+
 ## Version 1.65
 
 ### 🧾 Locator code in Java
@@ -29,6 +95,9 @@ System.out.println(normalized.toString());
 - Cookie matching now follows RFC 6265. With a URL, [BrowserContext.cookies()](/api/class-browsercontext.mdx#browser-context-cookies) and [APIRequestContext.cookies()](/api/class-apirequestcontext.mdx#api-request-context-cookies) no longer return host-only cookies for subdomains or `Path=/api` cookies for `/apiv2`, and a `Path=/foo/` cookie does not match `/foo`. [APIRequestContext] sends a cookie without a name as `Cookie: x` instead of `Cookie: =x`, and stores `Set-Cookie: token` as a cookie without a name.
 - Proxy credentials are no longer sent to websites. The credentials in the [setProxy](/api/class-browsertype.mdx#browser-type-launch-option-proxy) option now answer only proxy challenges. To authenticate on a website, use [setHttpCredentials](/api/class-browser.mdx#browser-new-context-option-http-credentials).
 - Text that the browser does not render, such as text that is not assigned to a slot or text directly inside a closed `<details>`, is no longer part of accessible names and aria snapshots. This can change the results of [Page.getByRole()](/api/class-page.mdx#page-get-by-role) with a name, [Locator.ariaSnapshot()](/api/class-locator.mdx#locator-aria-snapshot) and [assertThat(locator).matchesAriaSnapshot()](/api/class-locatorassertions.mdx#locator-assertions-to-match-aria-snapshot).
+
+### Announcements
+- Playwright for Java now bundles Node.js 26 instead of Node.js 24. On Linux, Node.js 26 requires `libatomic.so.1`. Minimal container images may need [`libatomic1` installed](./intro.mdx#linux-system-dependency) before running Playwright, including the CLI's `install --with-deps` command.
 
 ### Browser Versions
 - Chromium 158.0.8127.18
