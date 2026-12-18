@@ -61,25 +61,25 @@ class Generator {
    * lang: string,
    * version: string,
    * srcDir: string,
+   * releaseNotesDir: string,
+   * playwrightVersion: string,
+   * releaseNotesOnly?: boolean,
    * outDir: string,
    * formatter: GeneratorFormatter,
    * }} options
    */
-  constructor({ lang, version, srcDir, outDir, formatter }) {
+  constructor({ lang, version, srcDir, releaseNotesDir, playwrightVersion, releaseNotesOnly, outDir, formatter }) {
     this.lang = lang;
     this.version = version;
     this.outDir = outDir;
     this.srcDir = srcDir;
+    this.releaseNotesDir = releaseNotesDir;
+    this.playwrightVersion = playwrightVersion;
     /** @type {Set<string>} */
     this.generatedFiles = new Set();
     this.formatter = formatter;
 
-    const paramsPath = path.join(srcDir, 'api', 'params.md');
-    const apiDirs = fs.readdirSync(srcDir).filter(name => name === 'api' || name.endsWith('-api'));
-    this.documentation = apiDirs
-      .map(dir => parseApi(path.join(srcDir, dir), dir === 'api' ? undefined : paramsPath))
-      .reduce((acc, doc) => acc.mergeWith(doc));
-    this.documentation.filterForLanguage(lang, { csharpOptionOverloadsShortNotation: true });
+    this.documentation = loadDocumentation(srcDir, lang);
     this.documentation.setLinkRenderer(item => {
       const { clazz, member, param, option, href } = item;
       if (clazz)
@@ -115,6 +115,9 @@ class Generator {
     for (const entry of fs.readdirSync(srcDir, { withFileTypes: true })) {
       if (entry.isDirectory() || entry.name.startsWith('links'))
         continue;
+      // Release notes live in this repository. Playwright branches up to release-1.66 have their own copy.
+      if (entry.name.startsWith('release-notes-'))
+        continue;
       const supportedLanguages = ['js', 'python', 'java', 'csharp'];
       if (supportedLanguages.some(l => entry.name.includes(`-${l}`))) {
         if (!entry.name.includes('-' + this.lang))
@@ -125,12 +128,17 @@ class Generator {
       guides.set(entry.name, outName);
       this.generatedFiles.add(`./${outName}`);
     }
+    this.generatedFiles.add('./release-notes.md');
 
-    for (const clazz of this.documentation.classesArray)
-      this.generateClassDoc(clazz);
+    if (!releaseNotesOnly) {
+      for (const clazz of this.documentation.classesArray)
+        this.generateClassDoc(clazz);
 
-    for (const [name, outName] of guides)
-      this.generateDoc(name, outName + 'x');
+      for (const [name, outName] of guides)
+        this.generateDoc(name, outName + 'x');
+    }
+
+    this.generateReleaseNotes();
   }
 
   /**
@@ -438,6 +446,43 @@ ${this.documentation.renderLinksInText(member.discouraged)}
   }
 
   /**
+   * Release notes have a file for each version and language, like 1.66-js.md, and make a single page.
+   */
+  generateReleaseNotes() {
+    const versions = fs.readdirSync(this.releaseNotesDir)
+      .map(name => name.match(/^(\d+\.\d+)-(\w+)\.md$/))
+      .filter(match => match?.[2] === this.lang)
+      .map(match => match[1])
+      .sort(compareVersions)
+      .reverse();
+
+    const sections = [`---
+id: release-notes
+title: "Release notes"
+toc_max_heading_level: 2
+---
+
+import LiteYouTube from '@site/src/components/LiteYouTube';
+`];
+    for (const version of versions) {
+      // Release notes are not branched with Playwright, so they can be ahead of the Playwright
+      // that the docs are generated from: a stable roll from release-1.66 finds the notes for 1.67.
+      // Such notes link to APIs that this Playwright does not have.
+      if (compareVersions(version, this.playwrightVersion) > 0) {
+        console.log(`  skipping release notes for ${version}, Playwright is at ${this.playwrightVersion}`);
+        continue;
+      }
+      const content = fs.readFileSync(path.join(this.releaseNotesDir, `${version}-${this.lang}.md`)).toString();
+      if (!content.startsWith(`## Version ${version}\n`))
+        throw new Error(`${version}-${this.lang}.md must start with "## Version ${version}"`);
+      sections.push(content);
+    }
+
+    const nodes = this.filterForLanguage(md.parse(this.rewriteImageLinks(sections.join('\n'))));
+    this.generateDocFromMd(nodes, 'release-notes.mdx');
+  }
+
+  /**
    * @param {string} content
    */
   rewriteImageLinks(content) {
@@ -635,6 +680,32 @@ ${this.documentation.renderLinksInText(member.discouraged)}
 }
 
 /**
+ * @param {string} srcDir
+ * @param {string} lang
+ * @returns {docs.Documentation}
+ */
+function loadDocumentation(srcDir, lang) {
+  const paramsPath = path.join(srcDir, 'api', 'params.md');
+  const apiDirs = fs.readdirSync(srcDir).filter(name => name === 'api' || name.endsWith('-api'));
+  const documentation = apiDirs
+    .map(dir => parseApi(path.join(srcDir, dir), dir === 'api' ? undefined : paramsPath))
+    .reduce((acc, doc) => acc.mergeWith(doc));
+  documentation.filterForLanguage(lang, { csharpOptionOverloadsShortNotation: true });
+  return documentation;
+}
+
+/**
+ * @param {string} a
+ * @param {string} b
+ * @returns {number} negative when version a is older than b, e.g. "1.9" and "1.10".
+ */
+function compareVersions(a, b) {
+  const [majorA, minorA] = a.split('.').map(Number);
+  const [majorB, minorB] = b.split('.').map(Number);
+  return majorA - majorB || minorA - minorB;
+}
+
+/**
  * @param {string} name
  */
 function toSnakeCase(name) {
@@ -740,4 +811,4 @@ function assertionArgument(clazz) {
   throw new Error('Unexpected assertion class ' + clazz.name);
 }
 
-module.exports = { Generator, toTitleCase, toSnakeCase, renderJSSignatures, assertionArgument };
+module.exports = { Generator, loadDocumentation, calculateHeadingHash, toTitleCase, toSnakeCase, renderJSSignatures, assertionArgument };
