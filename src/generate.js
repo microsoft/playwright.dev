@@ -29,8 +29,14 @@ const { CSharpFormatter } = require('./format_csharp');
 const isWatch = process.argv.includes('--watch');
 const watchProject = process.argv[3];
 const forcedVersion = process.argv.find(arg => arg.startsWith('--version='))?.substring('--version='.length);
+// Only regenerates the release notes, to update them without rolling the rest of the docs.
+const releaseNotesOnly = process.argv.includes('--release-notes');
 
-const srcDir = path.join(process.env.SRC_DIR || '../playwright', 'docs', 'src');
+const playwrightDir = process.env.SRC_DIR || '../playwright';
+const srcDir = path.join(playwrightDir, 'docs', 'src');
+const releaseNotesDir = path.join(__dirname, '..', 'release-notes');
+// "1.67.0-next" -> "1.67"
+const playwrightVersion = JSON.parse(fs.readFileSync(path.join(playwrightDir, 'package.json'), 'utf8')).version.match(/^\d+\.\d+/)[0];
 
 const lang2Folder = {
   'js': 'nodejs',
@@ -80,6 +86,9 @@ const versionCache = new Map();
 async function getVersionForLanguageBindingCached(lang) {
   if (forcedVersion)
     return forcedVersion;
+  // Release notes do not have %%VERSION%% of the language binding, so they need no network.
+  if (releaseNotesOnly)
+    return '';
   if (!versionCache.has(lang)) {
     process.stdout.write(`retrieving package version for ${lang}...`);
     const version = await getVersionForLanguageBinding(lang);
@@ -89,12 +98,14 @@ async function getVersionForLanguageBindingCached(lang) {
   return versionCache.get(lang);
 }
 
+const generatorOptions = { srcDir, releaseNotesDir, playwrightVersion, releaseNotesOnly };
+
 async function generateDocsForLanguages () {
   console.log(`generating docs for js`);
   new Generator({
     lang: 'js',
     version: await getVersionForLanguageBindingCached('js'),
-    srcDir,
+    ...generatorOptions,
     outDir: path.join(__dirname, '..', 'nodejs', 'docs'),
     formatter: new JavaScriptFormatter(),
   });
@@ -103,7 +114,7 @@ async function generateDocsForLanguages () {
   new Generator({
     lang: 'python',
     version: await getVersionForLanguageBindingCached('python'),
-    srcDir,
+    ...generatorOptions,
     outDir: path.join(__dirname, '..', 'python', 'docs'),
     formatter: new PythonFormatter(),
   });
@@ -112,7 +123,7 @@ async function generateDocsForLanguages () {
   new Generator({
     lang: 'java',
     version: await getVersionForLanguageBindingCached('java'),
-    srcDir,
+    ...generatorOptions,
     outDir: path.join(__dirname, '..', 'java', 'docs'),
     formatter: new JavaFormatter(),
   });
@@ -121,13 +132,15 @@ async function generateDocsForLanguages () {
   new Generator({
     lang: 'csharp',
     version: await getVersionForLanguageBindingCached('csharp'),
-    srcDir,
+    ...generatorOptions,
     outDir: path.join(__dirname, '..', 'dotnet', 'docs'),
     formatter: new CSharpFormatter(),
   });
 
   console.log('copying images');
-  fs.cpSync(path.join(srcDir, 'images'), path.join(__dirname, '..', 'images'), { recursive: true });
+  if (!releaseNotesOnly)
+    fs.cpSync(path.join(srcDir, 'images'), path.join(__dirname, '..', 'images'), { recursive: true });
+  fs.cpSync(path.join(releaseNotesDir, 'images'), path.join(__dirname, '..', 'images'), { recursive: true });
 };
 
 /**
@@ -157,7 +170,7 @@ async function syncWithWorkingDirectory(event, from) {
   Error.stackTraceLimit = 100;
 
   if (isWatch) {
-    chokidar.watch(srcDir, { ignoreInitial: true }).on('all', (event, path) => {
+    chokidar.watch([srcDir, releaseNotesDir], { ignoreInitial: true }).on('all', (event, path) => {
       generateDocsForLanguages().catch((error) => {
         console.error(`Error auto syncing docs (generating)`, error);
       })
@@ -170,7 +183,8 @@ async function syncWithWorkingDirectory(event, from) {
     await generateDocsForLanguages();
   } else {
     await generateDocsForLanguages();
-    await updateStarsButton();
+    if (!releaseNotesOnly)
+      await updateStarsButton();
   }
 
 })().catch(error => {
