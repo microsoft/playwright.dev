@@ -100,6 +100,7 @@ module.exports = {
             { type: 'doc', id: 'api/class-locator' },
             { type: 'doc', id: 'api/class-mouse' },
             { type: 'doc', id: 'api/class-page' },
+            { type: 'doc', id: 'api/class-playwrightexception' },
             { type: 'doc', id: 'api/class-request' },
             { type: 'doc', id: 'api/class-response' },
             { type: 'doc', id: 'api/class-route' },
@@ -124,8 +125,10 @@ module.exports = {
           label: 'Assertions',
           items: [
             { type: 'doc', id: 'api/class-apiresponseassertions' },
+            { type: 'doc', id: 'api/class-functionassertions' },
             { type: 'doc', id: 'api/class-locatorassertions' },
             { type: 'doc', id: 'api/class-pageassertions' },
+            { type: 'doc', id: 'api/class-playwrightassertionexception' },
             { type: 'doc', id: 'api/class-playwrightassertions' }
           ],
           collapsed: false
