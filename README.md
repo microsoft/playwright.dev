@@ -6,7 +6,7 @@ If you see a problem on playwright.dev, please [file an issue here](https://gith
 
 ## Development
 
-This website is built using [Docusaurus](https://docusaurus.io/). Content is pulled from the microsoft/playwright repo.
+This website is built using [Docusaurus](https://docusaurus.io/). Content is pulled from the microsoft/playwright repo, except for the [release notes](#release-notes).
 
 ### Setup the repo
 
@@ -18,6 +18,24 @@ npm install
 
 ```sh
 SRC_DIR=../playwright npm run roll
+```
+
+### Release notes
+
+Release notes live in this repo, in a file for each version and language: `release-notes/1.66-js.md`, `release-notes/1.66-python.md`, `release-notes/1.66-java.md` and `release-notes/1.66-csharp.md`. Each file starts with its `## Version 1.66` heading, and the files of a language make its release notes page, newest version first. Images are in `release-notes/images`. The notes link to APIs and other docs pages the same way as the docs in the microsoft/playwright repo.
+
+After changing the notes, regenerate their pages in the upcoming docs of all languages:
+
+```sh
+SRC_DIR=../playwright npm run release-notes
+```
+
+Stable docs get the changes with the next [stable roll](#stable-docs-rolling). A roll skips the files for versions newer than the Playwright in `SRC_DIR`, so the notes for the next release can land here before it ships.
+
+To print the notes of one version as markdown for the GitHub release of a language (`js`, `python`, `java` or `csharp`):
+
+```sh
+SRC_DIR=../playwright node src/render_release_notes.js python 1.66
 ```
 
 ### Remove old release
@@ -77,5 +95,5 @@ You can set the `BASE_URL=https://playwright.dev` env var, otherwise `http://loc
 #### Stable docs rolling
 
 1. Go to the [Release GitHub Actions workflow](https://github.com/microsoft/playwright.dev/actions/workflows/roll-stable.yml)
-1. Execute it and wait for the PR [getting created](https://github.com/microsoft/playwright.dev/pulls). The PR will copy changes from the release branch in playwright repo.
+1. Execute it and wait for the PR [getting created](https://github.com/microsoft/playwright.dev/pulls). The PR will copy changes from the release branch in playwright repo, and the release notes from this repo.
 2. Review the PR and merge it.
